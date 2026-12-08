@@ -32,7 +32,7 @@ const MAX_CHARS = 400;
 // What "title shaped" means. ONE definition, quoted to both the writer and the
 // judge, so the thing being asked for and the thing being checked cannot drift
 // apart. (session-recap-gen.js carries its own copy of this for the terminal
-// statusline -- it runs as droplet-user, outside this unit's tmpfs root, and cannot
+// statusline -- it runs as the deploy user, outside this unit's tmpfs root, and cannot
 // import anything from here. Change one, change the other.)
 const SHAPE = [
   "A title is SHAPED like this:",

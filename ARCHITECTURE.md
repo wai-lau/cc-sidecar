@@ -19,7 +19,7 @@ Verified against the code on 2026-10-15. Counts and names are read from the sour
 | `uploads.mjs` | Dropped non-image files written into the sandbox (S-13) |
 | `usage.mjs` | The 5h / 7d subscription windows (S-14) |
 | `probe-tools.mjs` | What tools does the model actually get (S-6) |
-| `cc-context.md` | Wai's standing context, half of the system prompt (S-9) |
+| `cc-context.md` | The owner's standing context, half of the system prompt (S-9); a local file, not in the repo |
 | `cc-sidecar.service`, `setup.sh`, `exec-fn-ccprobe.cron` | Install: unit, provisioning, nightly probe cron (S-1) |
 | `*.test.mjs` | `login` (4), `sandbox-paths` (13), `uploads` (2), `usage` (4) `test(` cases |
 | `README.md`, `scripts/pre-commit` | One-time login + ops; the lint shim (exec-fn owns the checks) |
@@ -45,7 +45,7 @@ Claude Code cannot run in the app container (`python:3.12-slim` — no node, no 
 | POST | `/title-gen` | The written-and-judged rolling title (S-12) |
 | GET | `/limits` | Subscription windows (S-14) |
 
-**Auth is `cc-agent`'s OWN subscription login** (`sudo -u cc-agent -H /srv/cc-agent/node_modules/@anthropic-ai/claude-agent-sdk-linux-x64/claude auth login --claudeai` — the SDK's bundled CLI; the npm-global `/usr/bin/claude` was removed 2026-11-18) — NOT a copy of droplet-user's `~/.claude/.credentials.json`. Two processes sharing one OAuth refresh token race, and the loser (usually the interactive session) is logged out mid-refresh. A logged-out sidecar answers a clean per-request `Not logged in · Please run /login` text frame, so the page degrades rather than 500s.
+**Auth is `cc-agent`'s OWN subscription login** (`sudo -u cc-agent -H /srv/cc-agent/node_modules/@anthropic-ai/claude-agent-sdk-linux-x64/claude auth login --claudeai` — the SDK's bundled CLI; the npm-global `/usr/bin/claude` was removed 2026-11-18) — NOT a copy of the deploy user's `~/.claude/.credentials.json`. Two processes sharing one OAuth refresh token race, and the loser (usually the interactive session) is logged out mid-refresh. A logged-out sidecar answers a clean per-request `Not logged in · Please run /login` text frame, so the page degrades rather than 500s.
 
 **`MAX_CONCURRENT` 1 + `MemoryMax=700M`** is a memory ceiling expressed as a queue depth (~930MB free, each run spawns a CLI subprocess). Limits in `server.mjs`: `MAX_TURNS` 40, `IDLE_TIMEOUT_MS` 10 min, 4 images x 5MB base64, 24MB body. All overridable by `CC_*` env.
 
@@ -143,7 +143,7 @@ Since phase 2 of the Exec merge (2026-09-28) the agent IS Exec. `buildSystemProm
 
 1. **Exec's static prompt** — `chat._CHAT_STATIC_PREFIX` from the container, fetched per run from `GET /api/exec/prompt` by `refreshExecPrompt()` (sidecar token only; last good copy kept). **Whether it loaded is logged to the unit's journal on every change**: `journalctl -u cc-sidecar | grep exec-prompt` → `loaded N chars`, or why not (`(agent has NO Exec prompt)` when empty). Do NOT ask the agent to quote its prompt — it confidently quoted one two versions old.
 2. `SYSTEM_PROMPT` in `server.mjs` — the page's operating rules (sandbox, archive, web, SVG, what the `<exec-context>` block is). It does not say "You are Claude": Exec's prompt forbids naming Claude and two identities is a coin flip per turn.
-3. **`cc-context.md`** — the owner's standing personal context. Read from `/srv/cc-agent/cc-context.md` **per run**, so an edit lands with no restart — but **editing the repo copy alone changes nothing**:
+3. **`cc-context.md`** — the owner's standing personal context (a local, gitignored file: it is not in the repo). Read from `/srv/cc-agent/cc-context.md` **per run**, so an edit lands with no restart — but **editing the repo copy alone changes nothing**:
 
 ```bash
 sudo install -o root -g cc-agent -m 0640 claude-box/cc-context.md /srv/cc-agent/
@@ -184,7 +184,7 @@ It is **TWO calls**: haiku writes, then an independent haiku call judges whether
 
 **A deterministic floor (`shapeFault`) runs BEFORE the judge**: word count 3-6, trailing punctuation, wrapping quotes, preamble, generic filler, second person, verbatim echo. A measured model judge passed both "Chat Session" and "Sourdough" by quietly writing its own title and grading that. Two more measured rules: the proposed title goes **FIRST** in the judge prompt; the verdict is read with **regex, not `JSON.parse`** (fences, one-element arrays, trailing prose), and **an unreadable verdict PASSES**.
 
-**The titler is a `query()` call site with `tools: []`** (zero tools; once it reached the model with WebSearch/WebFetch via a meaningless `allowedTools: []`), `mcpServers: {}`, `settingSources: []`, one turn, in `TITLE_SANDBOX`. The same loop, floor and parser are duplicated in Wai's statusline hook `~/.claude/hooks/session-recap-gen.js` (runs as droplet-user, cannot import from here) — **change one, change the other**.
+**The titler is a `query()` call site with `tools: []`** (zero tools; once it reached the model with WebSearch/WebFetch via a meaningless `allowedTools: []`), `mcpServers: {}`, `settingSources: []`, one turn, in `TITLE_SANDBOX`. The same loop, floor and parser are duplicated in Wai's statusline hook `~/.claude/hooks/session-recap-gen.js` (runs as the deploy user, cannot import from here) — **change one, change the other**.
 
 ## S-13. Pictures and dropped files in (was §7l/§7g, sidecar half)
 

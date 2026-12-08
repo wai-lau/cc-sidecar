@@ -3,3 +3,7 @@ __pycache__/
 node_modules/
 # exec-fn tooling, pulled by scripts/pre-commit when cloned outside exec-fn
 /.exec-fn/
+# the owner's personal context for the agent: local only, never in the repo (ARCHITECTURE.md S-9)
+/cc-context.md
+# archaeology: local-only notes, kept out of the public repo
+/.archaeology/

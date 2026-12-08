@@ -5,7 +5,7 @@
 # group, no read access to /exec-fn. Its cwd is /srv/cc-sandbox and that is the
 # whole blast radius -- Claude Code gets Bash/Write/Edit *inside* it and nothing
 # else. Auth is cc-agent's own subscription login (see README): sharing
-# droplet-user's ~/.claude/.credentials.json would race the OAuth refresh between
+# the deploy user's ~/.claude/.credentials.json would race the OAuth refresh between
 # two processes and knock the interactive session offline.
 set -euo pipefail
 
@@ -30,8 +30,15 @@ sudo install -o root -g cc-agent -m 0640 \
   /exec-fn/claude-box/archive-tools.mjs /exec-fn/claude-box/usage.mjs \
   /exec-fn/claude-box/title-gen.mjs /exec-fn/claude-box/probe-tools.mjs \
   /exec-fn/claude-box/sandbox-paths.mjs /exec-fn/claude-box/exec-tools.mjs \
-  /exec-fn/claude-box/uploads.mjs /exec-fn/claude-box/login.mjs \
-  /exec-fn/claude-box/cc-context.md "$APPDIR/"
+  /exec-fn/claude-box/uploads.mjs /exec-fn/claude-box/login.mjs "$APPDIR/"
+# cc-context.md (the owner's personal context, S-9) is not in the repo: it is a
+# local, gitignored file. Install it when a copy is here; without one the copy
+# already installed stays as it is.
+if [ -f /exec-fn/claude-box/cc-context.md ]; then
+  sudo install -o root -g cc-agent -m 0640 /exec-fn/claude-box/cc-context.md "$APPDIR/"
+else
+  echo "setup: no claude-box/cc-context.md here; $APPDIR/cc-context.md is left as it is" >&2
+fi
 sudo npm --prefix "$APPDIR" install --omit=dev --no-audit --no-fund
 sudo chgrp -R cc-agent "$APPDIR" && sudo chmod -R g+rX "$APPDIR"
 

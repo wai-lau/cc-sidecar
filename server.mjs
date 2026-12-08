@@ -6,7 +6,7 @@
  * container can reach it -- exactly the hosaka/emet/printer idiom. Never bind
  * 0.0.0.0 here: nginx does not proxy this port, and that is load-bearing.
  *
- * Auth is cc-agent's OWN subscription login in ~/.claude. Sharing droplet-user's
+ * Auth is cc-agent's OWN subscription login in ~/.claude. Sharing the deploy user's
  * credentials.json instead would put two processes on one OAuth refresh token
  * and log the interactive session out mid-refresh.
  *

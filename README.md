@@ -57,7 +57,7 @@ the unit and the nightly probe cron.
 ## One-time login
 
 The sidecar authenticates as **cc-agent's own** subscription login. Do not copy
-`~droplet-user/.claude/.credentials.json` into it: two processes on one OAuth
+the deploy user's `~/.claude/.credentials.json` into it: two processes on one OAuth
 refresh token race, and the loser — usually the interactive session — is logged
 out mid-refresh.
 
@@ -114,9 +114,10 @@ changes nothing until you re-run it (then restart the unit). Tests:
 
 ## The persona
 
-`cc-context.md` is the second half of the system prompt — who Wai is, how she
-wants to be spoken to. `server.mjs` holds the operating rules; this holds the
-person, so changing her context is not a code change.
+`cc-context.md` is the second half of the system prompt — who the owner is, how
+she wants to be spoken to. `server.mjs` holds the operating rules; this holds the
+person, so changing her context is not a code change. It is personal, so it is
+not in this repo: keep it as a local file here (gitignored).
 
 It is read **per run**, so an edit needs no restart — but it is read from
 `/srv/cc-agent/`, so reinstall it:
