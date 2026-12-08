@@ -61,9 +61,14 @@ On 2026-10-09 the CLI's OAuth refresh failed (the credentials file was rewritten
 
 ## Smaller incidents, dated
 
-- **2026-09-21** — `63508dc`: the interrupt/hangup listener bug above; `b617718` fixed `/listall`, which showed only the last 7 days (the same `limit`-before-filter cause as the titler scratch).
-- **2026-09-13** — `fc9e369`: path-taking tools confined to the sandbox dir (`sandbox-paths.mjs`); `Bash` stays outside it by decision (ARCHITECTURE S-5). `88a080a`: `/etc` bound file by file instead of wholesale.
-- **2026-10-14** — `397162b`: backgrounding the phone or closing the tab cut the SSE stream and the sidecar aborted the run, so Exec stopped mid-answer; the hangup abort was deleted and `POST /interrupt` added (see the superseded note above).
+- **2026-09-21** — `be86a8d`: the interrupt/hangup listener bug above; `e3869da` fixed `/listall`,
+  which showed only the last 7 days (the same `limit`-before-filter cause as the titler scratch).
+- **2026-09-13** — `75ac18b`: path-taking tools confined to the sandbox dir (`sandbox-paths.mjs`);
+  `Bash` stays outside it by decision (ARCHITECTURE S-5). `995b791`: `/etc` bound file by file
+  instead of wholesale.
+- **2026-10-14** — `342182c`: backgrounding the phone or closing the tab cut the SSE stream and the
+  sidecar aborted the run, so Exec stopped mid-answer; the hangup abort was deleted and `POST
+  /interrupt` added (see the superseded note above).
 
 ## Moved out of ARCHITECTURE in the 2026-10-15 docs pass
 
