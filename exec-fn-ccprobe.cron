@@ -1,4 +1,6 @@
-# Installed to /etc/cron.d/exec-fn-ccprobe by claude-box/setup.sh.
+# Installed to /etc/cron.d/exec-fn-ccprobe by claude-box/setup.sh and by exec-fn's
+# scripts/host-jobs/install.sh (each deploy). Root runs the root-owned copy that installer puts
+# in /usr/local/lib/exec-fn, never a file in the /exec-fn tree; the log is in /var/log/exec-fn.
 #
 # Re-probes the /cc tool sandbox when the Agent SDK version changes underneath
 # it. Version-gated, so a night the SDK did not move costs one file read and
@@ -7,4 +9,4 @@
 # 5:20 - after morning (4:30), graphify (5:00) and security (5:10), so the four
 # nightly jobs never contend on a 1967MB box.
 SHELL=/bin/bash
-20 5 * * * root /exec-fn/scripts/cc-probe-daily.sh
+20 5 * * * root /usr/local/lib/exec-fn/cc-probe-daily.sh
