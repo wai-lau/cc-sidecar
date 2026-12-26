@@ -109,7 +109,16 @@ A **cold probe prints 22**: `BashOutput`/`KillShell` surface only once a backgro
 
 **Run the probe after any `@anthropic-ai/claude-agent-sdk` bump**; it is automatic nightly:
 
-- `scripts/cc-probe-daily.sh` (exec-fn repo, root cron `/etc/cron.d/exec-fn-ccprobe` installed by `setup.sh` from `exec-fn-ccprobe.cron`, 5:20 ET) compares the INSTALLED SDK version (`/srv/cc-agent/node_modules/.../package.json`) against the stamp `/srv/cc-agent/.sdk-probed`. **The trigger is the installed version, not a commit**: `package.json` pins `^0.3.265`, so any `npm install` can pull a new minor with no repo change. Unchanged → one file read, no API call. Exit 1 (a tool outside `ALLOWED_TOOLS`) shouts into `data/cron/…__ccprobe.log` (visible on `/debug`) and **does not stamp**, so it re-reports nightly until fixed; exit 2 (auth/network/SDK shape) is logged as noise. By hand: `sudo /exec-fn/scripts/cc-probe-daily.sh --force`.
+- `scripts/cc-probe-daily.sh` (exec-fn repo, root cron `/etc/cron.d/exec-fn-ccprobe` installed by
+  `setup.sh` from `exec-fn-ccprobe.cron`, 5:20 ET) compares the INSTALLED SDK version
+  (`/srv/cc-agent/node_modules/.../package.json`) against the stamp
+  `/var/lib/exec-fn/ccprobe-sdk-stamp`. **The trigger is the installed version, not a commit**:
+  `package.json` pins `^0.3.265`, so any `npm install` can pull a new minor with no repo change.
+  Unchanged → one file read, no API call. Exit 1 (a tool outside `ALLOWED_TOOLS`) shouts into
+  `/var/log/exec-fn/…__ccprobe.log` (mounted read-only in the container, visible on `/debug`) and
+  **does not stamp**, so it re-reports nightly until fixed; exit 2 (auth/network/SDK shape) is
+  logged as noise. By hand: `sudo /usr/local/lib/exec-fn/cc-probe-daily.sh --force`. Root runs only
+  that root-owned copy, which exec-fn's `scripts/host-jobs/install.sh` refreshes on each deploy.
 - The script sources `/etc/cc-sidecar.env` as root and passes the token with `sudo --preserve-env=CC_SIDECAR_TOKEN,EXEC_API_URL`, never on the command line; without it the exec server is absent and the probe measures a smaller sandbox than the one serving traffic.
 - `probe-tools.mjs` imports `sandboxOptions()`/`probeOptions()` and `ALLOWED_TOOLS` from `server.mjs` rather than rebuilding them, so it measures the policy that serves traffic. That is why `server.listen` is guarded by `RUN_AS_MAIN`: an import that seized the port would take the live sidecar down to answer a question about it. The probe runs in `TITLE_SANDBOX` so it never files a session in Wai's picker.
 
