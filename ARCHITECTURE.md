@@ -245,8 +245,8 @@ Three changes, each worth its own part of that:
   medium (3.5 s).
 - **Words go out as they are written**: `includePartialMessages` plus `deltaFrame` → `text_delta`
   frames `{text, first?}`. A block used to be held until it was finished, 1 to 7 s of writing. The
-  whole block still follows as `text`; a client that reads each `text` as one message (the Pi's
-  chat) needs no change.
+  whole block still follows as `text`. The Pi's chat reads both, so tell the monitoring project
+  before changing either (exec-fn ARCHITECTURE.md 18a-iii).
 - **The next turn's process is started early** (`createWarmer`): the CLI takes 0.9 s to start, every
   turn. One is started when a turn ends and on `POST /warm` (the panel opening), kept 3 minutes.
   It holds about 240 MB, so: one at most, none under 500 MB free, and none beside a title run
