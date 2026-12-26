@@ -37,7 +37,7 @@ copy alone does nothing). **If the owner-only tier is ever widened, pull it firs
 
 **RE-PROBE after any `@anthropic-ai/claude-agent-sdk` bump** or when an account connector is
 enabled: `scripts/cc-probe-daily.sh` does it nightly (5:20 cron, keyed on the INSTALLED version);
-by hand `sudo /exec-fn/scripts/cc-probe-daily.sh --force`. Expect no `UNEXPECTED`. **S-6**.
+by hand `sudo /usr/local/lib/exec-fn/cc-probe-daily.sh --force`. Expect no `UNEXPECTED`. **S-6**.
 
 **The sandbox stays sealed**: no bind for `/exec-fn`, `data/` or the docker socket. Verify any
 unit change from INSIDE the namespace (`nsenter`, S-3), not as `cc-agent` alone. Accepted risks
