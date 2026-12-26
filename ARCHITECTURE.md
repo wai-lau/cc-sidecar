@@ -16,6 +16,8 @@ Verified against the code on 2026-10-15. Counts and names are read from the sour
 | `exec-tools.mjs` | Exec's card tools relayed to the container; fetches Exec's prompt (S-7, S-9) |
 | `archive-tools.mjs` | The three archive tools (S-8) |
 | `title-gen.mjs` | Rolling title writer + judge (S-12) |
+| `deltas.mjs` | A reply's words as they are written (S-16) |
+| `warm.mjs` | The next turn's process, started early (S-16) |
 | `uploads.mjs` | Dropped non-image files written into the sandbox (S-13) |
 | `usage.mjs` | The 5h / 7d subscription windows (S-14) |
 | `probe-tools.mjs` | What tools does the model actually get (S-6) |
@@ -35,8 +37,9 @@ Claude Code cannot run in the app container (`python:3.12-slim` — no node, no 
 | Method | Path | What |
 |---|---|---|
 | GET | `/health` | `{ok, busy, active, authed}`; `authed` = `~/.claude/.credentials.json` exists, probed per call, advisory only |
-| POST | `/query` | `{prompt, images?, files?}` → SSE: `session`, `text`, `thinking`, `tool`, `tool_result`, `done`, `error` (and `limits`, see S-14). A second concurrent run → HTTP 429 `busy` |
+| POST | `/query` | `{prompt, images?, files?}` → SSE frames, below. A second concurrent run → HTTP 429 `busy` |
 | POST | `/interrupt` | Abort the run in flight → `{ok, stopped}` (S-11) |
+| POST | `/warm` | Start the next turn's process now → `{ok, warm}` (S-16) |
 | POST | `/new` | Archive the current thread, then drop the pointer (S-10) |
 | GET | `/history` | `{sessionId, messages}` with `actions` rows (S-10) |
 | GET | `/sessions` | `{current, sessions:[{id,title,modified,bytes}]}`, newest first, capped at 200 |
@@ -44,6 +47,9 @@ Claude Code cannot run in the app container (`python:3.12-slim` — no node, no 
 | GET | `/title` | The SDK's own `customTitle`/`summary` for the current session |
 | POST | `/title-gen` | The written-and-judged rolling title (S-12) |
 | GET | `/limits` | Subscription windows (S-14) |
+
+**`/query` frames**: `session`, `text_delta` (S-16), `text`, `thinking`, `tool`, `tool_result`,
+`done`, `error`, and `limits` (S-14).
 
 **Auth is `cc-agent`'s OWN subscription login** (`sudo -u cc-agent -H /srv/cc-agent/node_modules/@anthropic-ai/claude-agent-sdk-linux-x64/claude auth login --claudeai` — the SDK's bundled CLI; the npm-global `/usr/bin/claude` was removed 2026-11-18) — NOT a copy of the deploy user's `~/.claude/.credentials.json`. Two processes sharing one OAuth refresh token race, and the loser (usually the interactive session) is logged out mid-refresh. A logged-out sidecar answers a clean per-request `Not logged in · Please run /login` text frame, so the page degrades rather than 500s.
 
@@ -220,3 +226,31 @@ curl -sN -H "x-cc-token: $TOK" -H 'content-type: application/json' \
 ```
 
 Subscription rate limits are **per account** — sidecar traffic shares the budget of every interactive `claude` session on this box.
+
+## S-16. The wait before an answer (`warm.mjs`, `deltas.mjs`, 2026-12-26)
+
+Owner request, 2026-12-26: shorten the wait around the thinking. Measured on the droplet with the
+live prompt and board, card tools stubbed:
+
+| What | Old | New |
+|---|---|---|
+| Card messages, 12 runs over six with traps in them: first word shown | 6.8 s | 3.7 s (cold start) |
+| Talk only, 7 old and 10 new turns in a growing thread: first word shown | 14.5 s | 4.1 s |
+
+Three changes, each worth its own part of that:
+
+- **Effort is `medium`** (`EFFORT`, override `CC_EFFORT`; the SDK's default is high). Same model. On
+  the six card messages both levels made the same card changes, bar one where high once rescheduled
+  without asking what happens if it slips. First word 3.7 s against 5.8. `low` was no faster than
+  medium (3.5 s).
+- **Words go out as they are written**: `includePartialMessages` plus `deltaFrame` → `text_delta`
+  frames `{text, first?}`. A block used to be held until it was finished, 1 to 7 s of writing. The
+  whole block still follows as `text`; a client that reads each `text` as one message (the Pi's
+  chat) needs no change.
+- **The next turn's process is started early** (`createWarmer`): the CLI takes 0.9 s to start, every
+  turn. One is started when a turn ends and on `POST /warm` (the panel opening), kept 3 minutes.
+  It holds about 240 MB, so: one at most, none under 500 MB free, and none beside a title run
+  (S-12), which spawns its own. It carries the options of the turn it was started for; if the
+  conversation,
+  the prompt or the card tools have changed by then, it is closed and the turn starts cold. One that
+  dies before its first message falls back to a cold start too.

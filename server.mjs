@@ -24,8 +24,12 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { query, getSessionInfo, getSessionMessages, listSessions } from "@anthropic-ai/claude-agent-sdk";
+import {
+  query, startup, getSessionInfo, getSessionMessages, listSessions,
+} from "@anthropic-ai/claude-agent-sdk";
 import { archiveServer, ARCHIVE_TOOL_NAMES } from "./archive-tools.mjs";
+import { deltaFrame } from "./deltas.mjs";
+import { createWarmer } from "./warm.mjs";
 import {
   execServer, refreshExecSchemas, refreshExecPrompt, stripExecContext, EXEC_TOOL_NAMES,
 } from "./exec-tools.mjs";
@@ -61,6 +65,10 @@ const TOKEN = process.env.CC_SIDECAR_TOKEN || "";
 // memory ceiling expressed as a queue depth, not a politeness limit.
 const MAX_CONCURRENT = Number(process.env.CC_MAX_CONCURRENT || 1);
 const MAX_TURNS = Number(process.env.CC_MAX_TURNS || 40);
+// How long Exec thinks before it answers (owner request, 2026-12-26: shorten the thinking wait).
+// Medium against the SDK's default, high, on six messages with traps in them: the same card
+// actions, and the first word after 3.7 s instead of 5.8 (ARCHITECTURE.md S-16).
+const EFFORT = process.env.CC_EFFORT || "medium";
 const IDLE_TIMEOUT_MS = Number(process.env.CC_IDLE_TIMEOUT_MS || 10 * 60 * 1000);
 // Pasted images. The client downscales to ~1568px before sending (Claude
 // downsamples above that anyway), so these ceilings are a guard against a
@@ -623,6 +631,62 @@ function imageBlocks(list) {
   return out;
 }
 
+const warmer = createWarmer({ startup });
+
+/** What the next turn runs with: its options, and the key a started process must match. */
+async function turnSetup() {
+  // Exec's card-tool schemas come from the container; re-read per run so a
+  // schema change lands without restarting the unit (keeps the last good set).
+  const schemas = await refreshExecSchemas();
+  const systemPrompt = await buildSystemPrompt();
+  // The client does not choose the conversation -- the pointer does, so every
+  // device lands in the same thread.
+  const resume = currentSession();
+  const build = (abortController) => ({
+    ...sandboxOptions(),
+    systemPrompt,
+    effort: EFFORT,
+    includePartialMessages: true,   // deltas.mjs
+    abortController,
+    ...(resume ? { resume } : {}),
+  });
+  return { key: JSON.stringify([resume, systemPrompt, schemas]), build };
+}
+
+/** Start the next turn's process ahead of it (warm.mjs). Never throws. Not beside a title run,
+ *  which spawns its own: two of them do not fit the unit's memory cap (title-gen.mjs). */
+async function warmUp() {
+  try {
+    if (active >= MAX_CONCURRENT || titleBusy || !hasLogin()) return false;
+    const { key, build } = await turnSetup();
+    return active < MAX_CONCURRENT && !titleBusy && warmer.prepare(key, build);
+  } catch {
+    return false;
+  }
+}
+
+/** The turn's SDK messages, from the started process when there is one for it. One that dies
+ *  before its first message has done nothing, so the turn starts over cold. */
+async function* turnMessages(setup, makeInput, controller) {
+  const warm = await warmer.take(setup.key);
+  if (warm) {
+    const stop = () => warm.controller.abort();
+    if (controller.signal.aborted) stop();
+    controller.signal.addEventListener("abort", stop, { once: true });
+    let got = false;
+    try {
+      for await (const msg of warm.query(makeInput())) {
+        got = true;
+        yield msg;
+      }
+    } catch (err) {
+      if (got || controller.signal.aborted) throw err;
+    }
+    if (got) return;
+  }
+  yield* query({ prompt: makeInput(), options: setup.build(controller) });
+}
+
 async function handleQuery(req, res, body) {
   let prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
   const images = imageBlocks(body.images);
@@ -675,22 +739,9 @@ async function handleQuery(req, res, body) {
   };
 
   try {
-    // Exec's card-tool schemas come from the container; re-read per run so a
-    // schema change lands without restarting the unit (keeps the last good set).
-    await refreshExecSchemas();
-    const options = {
-      ...sandboxOptions(),
-      systemPrompt: await buildSystemPrompt(),
-      abortController: controller,
-    };
-    // The client does not choose the conversation -- the pointer does, so every
-    // device lands in the same thread.
-    const resume = currentSession();
-    if (resume) options.resume = resume;
-
     // A string prompt cannot carry images, so once there is one we hand the SDK
     // an async iterable of user messages instead -- same turn, richer content.
-    const input = images.length
+    const makeInput = () => (images.length
       ? (async function* () {
           yield {
             type: "user",
@@ -698,11 +749,13 @@ async function handleQuery(req, res, body) {
             message: { role: "user", content: [...images, { type: "text", text: prompt || "" }] },
           };
         })()
-      : prompt;
+      : prompt);
 
     let signedOut = false;
-    for await (const msg of query({ prompt: input, options })) {
+    for await (const msg of turnMessages(await turnSetup(), makeInput, controller)) {
       touch();
+      const delta = deltaFrame(msg);
+      if (delta) sse(res, delta);
       if (msg?.type === "assistant" && msg.error === "authentication_failed") signedOut = true;
       for (const event of normalize(msg)) {
         if (event.type === "session") rememberSession(event.sessionId);
@@ -721,6 +774,7 @@ async function handleQuery(req, res, body) {
     if (running === controller) running = null;
     active -= 1;
     res.end();
+    warmUp();
   }
 }
 
@@ -923,6 +977,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     titleBusy = true;
+    warmer.drop();
     try {
       const body = await readBody(req).catch(() => ({}));
       const out = await generateTitle(body?.messages, {
@@ -936,6 +991,7 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify({ title: null, error: String(err?.message || err) }));
     } finally {
       titleBusy = false;
+      warmUp();
     }
     return;
   }
@@ -971,6 +1027,7 @@ const server = http.createServer(async (req, res) => {
     try {
       fs.rmSync(SESSION_FILE, { force: true });
     } catch { /* already gone */ }
+    warmer.drop();   // it was started on the conversation that just ended
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true, archived }));
     return;
@@ -984,6 +1041,13 @@ const server = http.createServer(async (req, res) => {
     if (running) running.abort();
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true, stopped }));
+    return;
+  }
+
+  // The panel opened: a message is likely, so start its process now (warm.mjs).
+  if (req.method === "POST" && req.url === "/warm") {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ ok: true, warm: await warmUp() }));
     return;
   }
 
