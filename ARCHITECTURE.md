@@ -254,3 +254,33 @@ Three changes, each worth its own part of that:
   conversation,
   the prompt or the card tools have changed by then, it is closed and the turn starts cold. One that
   dies before its first message falls back to a cold start too.
+
+## S-17. Limited turns: the Pi away from home (`limited.mjs`, 2026-12-29)
+
+Exec can also be talked to on the Pi's screen. At home that counts as Wai; anywhere else, or when
+the place is unknown, someone else could be typing. Owner rule, 2026-12-29: from there nothing
+dangerous and nothing sensitive beyond the chat and the cards, enforced by code. The site and the
+phone always run full turns. The droplet's end of the Pi's chat (monitoring project,
+`bin/exec-chat`) picks the path; exec-fn sends such a message to
+`POST /query-limited` (and `/warm-limited`). Own paths, not a field: a sidecar that does not know
+them answers 404, where an unknown field would run the turn with every tool.
+
+| | Full turn | Limited turn |
+|---|---|---|
+| Built-in tools | the 11 of `BUILTIN_TOOLS` | `WebSearch` |
+| Card tools | all 10 | all but `update_context` (a kept note steers every later turn) |
+| Archive of past conversations | yes | no |
+| `@path` in the message | the CLI reads the file | off (`LIMITED_ENV`), and the spelling is broken (`plainAt`) |
+| Prompt | operating rules + `cc-context.md` | `LIMITED_PROMPT` |
+| Dropped files, sign-in link and code | yes | no |
+
+- **`@path` needs no tool.** With `WebSearch` as the only tool, `@/home/cc-agent/<file>` in the
+  message still put that file in the turn (measured 2026-12-29, SDK 0.3.265). exec-fn breaks
+  the spelling in the board block of every turn, since other people can write what is on a card.
+- **It is the same conversation** (S-10), and what was said in it may be shown (the owner's rule
+  says so). The notes about her in earlier board blocks may not; there only the prompt holds. The
+  other way round, a limited message keeps the mark `TYPED ON THE PI AWAY FROM HOME` in the stored
+  block, `SYSTEM_PROMPT` says such words ended with their turn, and the archive writes
+  `(typed on the Pi away from home)` above them. These are instructions to the model, not gates.
+- The started process (S-16) is keyed on it too, so neither kind ever runs in the other's process.
+- Check what the model really gets: `probe-tools.mjs --limited` (expects 10 tools).
