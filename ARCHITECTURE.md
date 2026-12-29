@@ -277,6 +277,8 @@ them answers 404, where an unknown field would run the turn with every tool.
 - **`@path` needs no tool.** With `WebSearch` as the only tool, `@/home/cc-agent/<file>` in the
   message still put that file in the turn (measured 2026-12-29, SDK 0.3.265). exec-fn breaks
   the spelling in the board block of every turn, since other people can write what is on a card.
+  In the words of a full turn `homeAt` breaks it for paths outside the sandbox (pasted text could
+  name the login file); `@notes.txt` still opens.
 - **It is the same conversation** (S-10), and what was said in it may be shown (the owner's rule
   says so). The notes about her in earlier board blocks may not; there only the prompt holds. The
   other way round, a limited message keeps the mark `TYPED ON THE PI AWAY FROM HOME` in the stored

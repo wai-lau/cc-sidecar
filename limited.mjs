@@ -27,6 +27,11 @@ export const LIMITED_ENV = { CLAUDE_CODE_DISABLE_ATTACHMENTS: "1" };
 /** The text with no "@name" left in it but the one inside an address (a@b). */
 export const plainAt = (text) => text.replace(/(?<!\w)@(?=\S)|@(?=[^\w\s])/g, "@ ");
 
+/** For a full turn: only a file outside the sandbox loses its "@", so text pasted from elsewhere
+ *  cannot name the login file. A file of the sandbox's own (@notes.txt) still opens. */
+const OUTSIDE = /@(?=["']?[/~]|["']?(?:\S*\/)?\.\.(?:[/\s"']|$)|"[^"\n]*\/\.\.)/gm;
+export const homeAt = (text) => text.replace(OUTSIDE, "@ ");
+
 /** The permission gate for one tool set. `inSandbox(name, input)` is the path check. It answers
  *  every request: headless, an undecided one would stall the run. */
 export function gateFor(allowed, inSandbox) {

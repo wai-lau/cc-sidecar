@@ -35,7 +35,7 @@ import {
 } from "./exec-tools.mjs";
 import {
   fromAway, gateFor, LIMITED_BUILTINS, LIMITED_ENV, LIMITED_EXEC_TOOLS, LIMITED_PROMPT,
-  LIMITED_TOOLS, plainAt,
+  LIMITED_TOOLS, homeAt, plainAt,
 } from "./limited.mjs";
 import { usage } from "./usage.mjs";
 import { generateTitle } from "./title-gen.mjs";
@@ -696,8 +696,8 @@ async function* turnMessages(setup, makeInput, controller) {
 async function handleQuery(req, res, body, limited) {
   let prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
   const images = imageBlocks(body.images);
+  prompt = limited ? plainAt(prompt) : homeAt(prompt);
   if (limited) {
-    prompt = plainAt(prompt);
     delete body.files;   // they would be written into the sandbox
   }
   const hasFiles = Array.isArray(body.files) && body.files.length > 0;

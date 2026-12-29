@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 import {
-  fromAway, gateFor, LIMITED_BUILTINS, LIMITED_ENV, LIMITED_EXEC_TOOLS, LIMITED_TOOLS, plainAt,
+  fromAway, gateFor, homeAt, LIMITED_BUILTINS, LIMITED_ENV, LIMITED_EXEC_TOOLS, LIMITED_TOOLS,
+  plainAt,
 } from "./limited.mjs";
 
 const read = (f) => fs.readFileSync(new URL(f, import.meta.url), "utf8");
@@ -44,7 +45,8 @@ test("the server picks the short set by path, for the turn and for the started p
     "canUseTool: limited ? canUseLimitedTool : canUseTool,",
     "JSON.stringify([Boolean(limited), resume",
     "const signin = !limited && pendingLogin();",
-    "delete body.files;", "prompt = plainAt(prompt);", "env: childEnv(limited),",
+    "delete body.files;", "prompt = limited ? plainAt(prompt) : homeAt(prompt);",
+    "env: childEnv(limited),",
   ]) assert.ok(src.includes(line), line);
 });
 
@@ -60,4 +62,14 @@ test("a stored turn keeps its mark, and typed text cannot make one", () => {
   assert.ok(!fromAway("<exec-context>\nTODAY: x\n</exec-context>\n\nTYPED ON THE PI AWAY FROM HOME"));
   assert.ok(!fromAway("TYPED ON THE PI AWAY FROM HOME"));
   assert.ok(!fromAway(undefined));
+});
+
+test("a full turn opens files of the sandbox only by name", () => {
+  for (const p of ["@/etc/passwd", "@~/.claude/x", '@"/a b"', "@'/a'", "@../x", "@a/../../x", "@..",
+    "x @/a", '@"a b/../../x"']) {
+    assert.equal(homeAt(p), p.replace("@", "@ "), p);
+  }
+  for (const p of ["@notes.txt", "@uploads/a.pdf", "mail a@b, 5 @ 2", "@bob", "hm @bob..."]) {
+    assert.equal(homeAt(p), p, p);
+  }
 });
