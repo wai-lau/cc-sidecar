@@ -130,10 +130,9 @@ async function call(name, input) {
   }
 }
 
-/** The MCP server over whatever schemas are loaded, or null with none. `allow` is the tool list
- *  of this turn (limited.mjs has the short one). */
-export function execServer(allow = EXEC_TOOLS) {
-  const tools = schemas.filter((t) => allow.includes(t.name)).flatMap((t) => {
+/** The MCP server over whatever schemas are loaded, or null with none. */
+export function execServer() {
+  const tools = schemas.flatMap((t) => {
     let shape;
     try {
       shape = z.fromJSONSchema(t.input_schema).shape;

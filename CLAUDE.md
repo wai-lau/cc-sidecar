@@ -89,7 +89,6 @@ standalone clone uses them: exec-fn ARCHITECTURE.md §1e.
 | Images + dropped files (`uploads.mjs`) | S-13 |
 | Usage / limits (`usage.mjs`) | S-14 |
 | Ops cheat sheet | S-15 |
-| Limited turns: messages from the wall screen (`limited.mjs`) | S-17 |
 
 **Docs rule**: keep this file an INDEX (one short line + pointer). Measurements, traps, incident
 stories go in ARCHITECTURE.md / ARCHAEOLOGY.md. Count tools from `server.mjs`, never from a doc.

@@ -22,11 +22,8 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { probeOptions, ALLOWED_TOOLS } from "./server.mjs";
 import { refreshExecSchemas } from "./exec-tools.mjs";
-import { LIMITED_TOOLS } from "./limited.mjs";
 
-// --limited probes the short tool set of a turn from the wall screen (limited.mjs).
-const LIMITED = process.argv.includes("--limited");
-const EXPECTED = new Set(LIMITED ? LIMITED_TOOLS : ALLOWED_TOOLS);
+const EXPECTED = new Set(ALLOWED_TOOLS);
 
 // Conditional: the SDK only surfaces these once a background shell exists, so
 // their absence on a cold probe is normal and must not read as a finding. The
@@ -45,7 +42,7 @@ async function main() {
   try {
     const it = query({
       prompt: "probe",
-      options: { ...probeOptions(LIMITED), abortController: controller, maxTurns: 1 },
+      options: { ...probeOptions(), abortController: controller, maxTurns: 1 },
     });
     // The init frame is the first thing the SDK emits; the model never has to
     // answer for the probe to be conclusive, so stop as soon as it lands.
