@@ -143,12 +143,17 @@ function transcript(messages) {
 async function ask(systemPrompt, prompt, { sandbox, blockedTools }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), CALL_TIMEOUT_MS);
+  // The CLI reads a file named as @path in its prompt by itself, tools or none, and this prompt
+  // is a whole conversation. Nothing here needs a file, so that is off; nor the sidecar token.
+  const env = { ...process.env, CLAUDE_CODE_DISABLE_ATTACHMENTS: "1" };
+  delete env.CC_SIDECAR_TOKEN;
   try {
     let out = "";
     const run = query({
       prompt,
       options: {
         cwd: sandbox,
+        env,
         model: MODEL,
         systemPrompt,
         maxTurns: 1,
