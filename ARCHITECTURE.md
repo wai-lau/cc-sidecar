@@ -254,3 +254,30 @@ Three changes, each worth its own part of that:
   conversation,
   the prompt or the card tools have changed by then, it is closed and the turn starts cold. One that
   dies before its first message falls back to a cold start too.
+
+## S-17. Limited turns: the wall screen (`limited.mjs`, 2026-12-29)
+
+Exec can also be talked to on a wall screen, where anyone near it can type and read. Owner rule,
+2026-12-29: from there no dangerous change and no sensitive data. exec-fn sends such a message to
+`POST /query-limited` (and `/warm-limited`). Own paths, not a field: a sidecar that does not know
+them answers 404, where an unknown field would run the turn with every tool.
+
+| | Full turn | Limited turn |
+|---|---|---|
+| Built-in tools | the 11 of `BUILTIN_TOOLS` | `WebSearch` |
+| Card tools | all 10 | all but `update_context` (a kept note steers every later turn) |
+| Archive of past conversations | yes | no |
+| `@path` in the message | the CLI reads the file | off (`LIMITED_ENV`), and the spelling is broken (`plainAt`) |
+| Prompt | operating rules + `cc-context.md` | `LIMITED_PROMPT` |
+| Dropped files, sign-in link and code | yes | no |
+
+- **`@path` needs no tool.** With `WebSearch` as the only tool, `@/home/cc-agent/<file>` in the
+  message still put that file in the turn (measured 2026-12-29, SDK 0.3.265). exec-fn also breaks
+  the spelling in the board block of every turn, since a card's title can be typed anywhere.
+- **It is the same conversation** (S-10). So a limited turn can see what was said before; only its
+  prompt tells it to keep private things to itself. The other way round, its message keeps the mark
+  `TYPED ON THE WALL SCREEN` in the stored block, `SYSTEM_PROMPT` says such words ended with their
+  turn, and the archive writes `(typed on the wall screen)` above them. Those two are instructions
+  to the model, not gates.
+- The started process (S-16) is keyed on it too, so neither kind ever runs in the other's process.
+- Check what the model really gets: `probe-tools.mjs --limited` (expects 10 tools).

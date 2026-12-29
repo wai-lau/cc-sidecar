@@ -31,7 +31,8 @@ sudo install -o root -g cc-agent -m 0640 \
   /exec-fn/claude-box/title-gen.mjs /exec-fn/claude-box/probe-tools.mjs \
   /exec-fn/claude-box/sandbox-paths.mjs /exec-fn/claude-box/exec-tools.mjs \
   /exec-fn/claude-box/uploads.mjs /exec-fn/claude-box/login.mjs \
-  /exec-fn/claude-box/deltas.mjs /exec-fn/claude-box/warm.mjs "$APPDIR/"
+  /exec-fn/claude-box/deltas.mjs /exec-fn/claude-box/warm.mjs \
+  /exec-fn/claude-box/limited.mjs "$APPDIR/"
 # cc-context.md (the owner's personal context, S-9) is not in the repo: it is a
 # local, gitignored file. Install it when a copy is here; without one the copy
 # already installed stays as it is.

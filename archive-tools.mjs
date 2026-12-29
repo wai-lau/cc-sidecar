@@ -73,7 +73,7 @@ function preview(file) {
   const rows = head(file, 60);
   const i = rows.findIndex((r) => /^\[\d+\] USER\b/.test(r));
   if (i < 0) return "";
-  const body = rows.slice(i + 1).find((r) => r.trim() && !r.startsWith("images:"));
+  const body = rows.slice(i + 1).find((r) => r.trim() && !/^(images:|\(typed on the wall)/.test(r));
   return (body || "").slice(0, SNIPPET);
 }
 
