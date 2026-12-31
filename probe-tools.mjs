@@ -80,7 +80,17 @@ async function main() {
       + " to ALLOWED_TOOLS on purpose, or leave it blocked.");
     process.exit(1);
   }
-  console.log("\nOK: no tool outside ALLOWED_TOOLS reached the model.");
+
+  // Exec's voice is its own prompt: a plugin or an output style would write over it.
+  const plugins = (init.plugins || []).map((p) => p.name || String(p));
+  const style = init.output_style || "default";
+  console.log("PLUGIN COUNT: " + plugins.length + " " + plugins.join(", ")
+    + "; output style " + style);
+  if (plugins.length || style !== "default") {
+    console.error("\nFAIL: a plugin or an output style reached Exec (ARCHITECTURE.md S-9).");
+    process.exit(1);
+  }
+  console.log("\nOK: only ALLOWED_TOOLS, no plugin and no output style reached the model.");
 }
 
 main().catch((e) => { console.error(e); process.exit(2); });

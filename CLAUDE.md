@@ -55,6 +55,9 @@ conversation. **S-10**.
 **The system prompt must stay byte-stable** (cacheable): nothing dated or per-board in it; the
 board rides in the user message's `<exec-context>` block. **S-9**.
 
+**NO STYLE PLUGIN TOUCHES EXEC'S VOICE** (owner rule, 2026-12-30), live or when you edit its text
+(`cc-context.md`, `SYSTEM_PROMPT`): no humanizer, i-have-adhd or caveman. **S-9**.
+
 **Never put `CC_SIDECAR_TOKEN` in the CLI's env** (`childEnv()` strips it). **S-7**.
 
 **TESTS**: `node --test *.test.mjs` from this directory. NEVER `node --test .` / a bare

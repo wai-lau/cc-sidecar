@@ -23,7 +23,7 @@ Verified against the code on 2026-10-15. Counts and names are read from the sour
 | `probe-tools.mjs` | What tools does the model actually get (S-6) |
 | `cc-context.md` | The owner's standing context, half of the system prompt (S-9); a local file, not in the repo |
 | `cc-sidecar.service`, `setup.sh`, `exec-fn-ccprobe.cron` | Install: unit, provisioning, nightly probe cron (S-1) |
-| `*.test.mjs` | `login` (4), `sandbox-paths` (13), `uploads` (2), `usage` (4) `test(` cases |
+| `*.test.mjs` | `login` (4), `sandbox-paths` (13), `uploads` (2), `usage` (4), `style` (3) `test(` cases |
 | `README.md`, `scripts/pre-commit` | One-time login + ops; the lint shim (exec-fn owns the checks) |
 
 ## S-1. Topology and install (was §7a)
@@ -163,6 +163,11 @@ Since phase 2 of the Exec merge (2026-09-28) the agent IS Exec. `buildSystemProm
 ```bash
 sudo install -o root -g cc-agent -m 0640 claude-box/cc-context.md /srv/cc-agent/
 ```
+
+**Nothing else shapes the voice** (owner rule, 2026-12-30: no Claude plugin that would spoil Exec's
+GLaDOS style). `settingSources: []` keeps plugins, output styles and instruction files out of a
+turn; `style.test.mjs` pins it, and the probe (S-6) exits 1 when the model reports a plugin or an
+output style.
 
 Root-owned so the agent cannot rewrite its own instructions. It carries NO repo/project detail, and the personal detail it does carry is safe only while the routes stay owner-only — **if that tier is ever widened, pull this file first.**
 
